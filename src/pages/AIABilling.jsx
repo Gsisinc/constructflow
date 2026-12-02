@@ -212,8 +212,8 @@ function mailtoDraftHref({ to = '', subject = '', body = '' }) {
 const GSIS = {
   name: 'Golden State Integrated Systems',
   short: 'GSIS',
-  license: 'CSLB License #1150625 (C-7)',
-  classes: 'C-7 Low Voltage',
+  license: 'CSLB License #1150625 (C-10, C-7)',
+  classes: 'C-10 Electrical, C-7 Low Voltage',
   address: '601 Brannan Island Road, Isleton, CA 95641',
   phone: '209-200-1073',
   web: 'gsistech.com',
