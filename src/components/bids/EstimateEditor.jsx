@@ -1162,17 +1162,17 @@ export function EstimatePreview({ estimate, bid }) {
   return (
     <div className="mx-auto max-w-[640px] bg-white text-[11px] text-[#0B1F3A] shadow-lg ring-1 ring-black/5">
       <div className="flex items-center justify-between bg-[#0B1F3A] px-6 py-4">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="rounded-md bg-white p-1"><img src={GSIS_LOGO_DATA_URL} alt="GSIS" className="h-14 w-14 object-contain" /></div>
-          <div>
+          <div className="min-w-0 break-words">
             <p className="text-[15px] font-bold text-white">{GSIS_COMPANY.name}</p>
             <p className="text-white">{GSIS_COMPANY.license}</p>
             <p className="text-slate-300">{GSIS_COMPANY.address}</p>
             <p className="text-slate-300">{GSIS_COMPANY.phone} | {GSIS_COMPANY.web}</p>
           </div>
         </div>
-        <div className="text-right">
-          <p className="text-2xl font-bold text-white">ESTIMATE</p>
+        <div className="shrink-0 pl-2 text-right">
+          <p className="text-xl font-bold text-white sm:text-2xl">ESTIMATE</p>
           <p className="text-white">{estimateNumber(estimate, bid)}</p>
         </div>
       </div>
