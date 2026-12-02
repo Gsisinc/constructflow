@@ -34,7 +34,7 @@ export const GSIS_LOGO_SIZE = { width: 240, height: 229 };
 
 export const GSIS_COMPANY = {
   name: 'Golden State Integrated Systems',
-  license: 'CSLB License #1150625 (C-7)',
+  license: 'CSLB License #1150625 (C-10, C-7)',
   address: '601 Brannan Island Road, Isleton, CA 95641',
   phone: '209-200-1073',
   web: 'gsistech.com',
