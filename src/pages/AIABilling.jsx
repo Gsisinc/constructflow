@@ -313,7 +313,7 @@ function DocumentPreview({ open, onOpenChange, title, filename, email, children,
   const href = mailtoDraftHref({
     to: email?.to || '',
     subject: email?.subject || title,
-    body: (email?.body || '') + '\n\n(Attach the PDF downloaded from MyGSIS before sending.)\n\nKemar McKenzie\nGolden State Integrated Systems · CSLB License #1150625 (C-7)\n209-200-1073 · gsistech.com',
+    body: (email?.body || '') + '\n\n(Attach the PDF downloaded from MyGSIS before sending.)\n\nKemar McKenzie\nGolden State Integrated Systems · CSLB License #1150625 (C-10, C-7)\n209-200-1073 · gsistech.com',
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
