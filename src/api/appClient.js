@@ -273,6 +273,8 @@ const agents = {
   },
 };
 
+const gatewayMissingFns = new Set();
+
 export const appClient = {
   enabled: true,
   local: true,
@@ -282,7 +284,17 @@ export const appClient = {
   agents,
   integrations,
   functions: {
+    // Gateway first (POST /functions/{name} -> gateway/functions/<name>.mjs). When the gateway has no
+    // module for that name (404 not_configured), use the local-edition implementation in localFunctions.js.
     async invoke(name, payload = {}) {
+      if (!gatewayMissingFns.has(name)) {
+        try {
+          return { data: await gw(`/functions/${encodeURIComponent(name)}`, { method: 'POST', body: payload || {} }) };
+        } catch (e) {
+          if (!(e.status === 404 && e.data && e.data.status === 'not_configured')) throw e;
+          gatewayMissingFns.add(name);
+        }
+      }
       return { data: await invokeLocalFunction(name, payload, appClient) };
     },
   },

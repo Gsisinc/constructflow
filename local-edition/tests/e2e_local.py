@@ -36,6 +36,11 @@ def start_gateway():
     procs['gw'] = subprocess.Popen(['node', 'server.mjs'], cwd=GATEWAY, env=env, stdout=open(OUT / 'gateway.log', 'a'), stderr=subprocess.STDOUT)
     assert wait_http(f'http://127.0.0.1:{GW_PORT}/api/v1/health'), 'gateway did not start'
 
+def start_app():
+    env = {**os.environ, 'MYGSIS_PORT': str(APP_PORT), 'GSIS_GATEWAY_PORT': str(GW_PORT), 'MYGSIS_DIST': str(REPO / 'dist-local')}
+    procs['app'] = subprocess.Popen([sys.executable, str(REPO / 'local-edition' / 'serve.py')], env=env, stdout=open(OUT / 'serve.log', 'a'), stderr=subprocess.STDOUT)
+    assert wait_http(BASE + '/__mygsis_local_health'), 'serve.py did not start'
+
 def stop(name):
     p = procs.pop(name, None)
     if p: p.send_signal(signal.SIGTERM); p.wait(10)
@@ -43,9 +48,7 @@ def stop(name):
 def main():
     shutil.rmtree(STACK, ignore_errors=True)
     start_gateway()
-    env = {**os.environ, 'MYGSIS_PORT': str(APP_PORT), 'GSIS_GATEWAY_PORT': str(GW_PORT), 'MYGSIS_DIST': str(REPO / 'dist-local')}
-    procs['app'] = subprocess.Popen([sys.executable, str(REPO / 'local-edition' / 'serve.py')], env=env, stdout=open(OUT / 'serve.log', 'w'), stderr=subprocess.STDOUT)
-    assert wait_http(BASE + '/__mygsis_local_health')
+    start_app()
     rec('serve.py responds (index + gateway proxy)', wait_http(BASE + '/') and json.load(urllib.request.urlopen(BASE + '/api/v1/health'))['needs_setup'] is True)
 
     with sync_playwright() as pw:
@@ -77,7 +80,11 @@ def main():
                     btn = page.get_by_role('button', name=re.compile('Continue|Next', re.I))
                     if btn.count(): btn.first.click(); page.wait_for_timeout(500)
             page.fill('input[placeholder="e.g. Golden State Integrated Systems"]', 'Fake Test Org (TEST DATA)', timeout=8000)
-            page.get_by_role('button', name='Create').click()
+            page.get_by_role('button', name='Create', exact=True).click()
+            page.wait_for_selector('input[placeholder="e.g. (555) 123-4567"]', timeout=15000)
+            page.fill('input[placeholder="e.g. (555) 123-4567"]', '(555) 010-0000')
+            page.screenshot(path=str(SHOTS / '02b-onboarding-profile-390.png'))
+            page.get_by_role('button', name=re.compile('Save & continue')).click()
             page.wait_for_function("() => !location.pathname.includes('Onboarding')", timeout=20000)
             me = hook('() => window.__MYGSIS_LOCAL__.auth.me()')
             rec('onboarding: create organization (UI)', bool(me.get('organization_id')), page.url.replace(BASE, ''))
@@ -129,14 +136,21 @@ def main():
         blobs = list((STACK / 'files' / 'blobs').rglob('*'))
         rec('file upload (stored + read back)', up['body'] == 'FAKE TEST FILE - not a real document' and any(b.is_file() for b in blobs), up['r']['file_url'])
 
-        # 7 reload persistence: restart the gateway process, reload the page
-        stop('gw'); start_gateway()
+        # 7a reload persistence: plain page reload
+        page.reload(); page.wait_for_timeout(3500)
+        r1 = hook("async (id) => (await window.__MYGSIS_LOCAL__.entities.Project.get(id)).name", proj['id'])
+        rec('reload persistence (page reload, still signed in, data kept)', page.locator('[data-testid=local-login-form]').count() == 0 and r1 == 'TEST Project Alpha (FAKE DATA)', r1)
+        # 7b restart persistence: stop BOTH the gateway and serve.py, start them again, reload
+        stop('app'); stop('gw'); start_gateway(); start_app()
         page.goto(BASE + '/Projects'); page.wait_for_timeout(3500)
         still = hook("""async (ids) => { const c = window.__MYGSIS_LOCAL__;
             const p = await c.entities.Project.get(ids.p); const e = await c.entities.BidEstimate.get(ids.e);
             const me = await c.auth.me(); return { p: p.name, n: e.line_items.length, org: me.organization_id }; }""", {'p': proj['id'], 'e': est['e']['id']})
-        rec('reload persistence (gateway restart + page reload, session kept)', still['p'] == 'TEST Project Alpha (FAKE DATA)' and still['n'] == 2 and still['org'] == org_id, json.dumps(still))
+        rec('restart persistence (gateway + app server restarted, session and data kept)', still['p'] == 'TEST Project Alpha (FAKE DATA)' and still['n'] == 2 and still['org'] == org_id, json.dumps(still))
 
+        # 7c gateway-first function route (gateway/functions/ping.mjs) still reachable through the adapter
+        pg_ = hook("async () => (await window.__MYGSIS_LOCAL__.functions.invoke('ping', {x: 1})).data")
+        rec('gateway function route used first (ping.mjs)', bool(pg_ and pg_.get('ok')), json.dumps(pg_)[:120])
         # 8 functions + stubs + delete + pluralization
         fn = hook("""async (pid) => { const c = window.__MYGSIS_LOCAL__;
             const t = await c.functions.invoke('createTask', { data: { title: 'TEST task (FAKE)', project_id: pid } });
@@ -157,7 +171,7 @@ def main():
 
         # 9 smoke every route
         cfg = (REPO / 'src' / 'pages.config.js').read_text()
-        pages = re.findall(r'^\s+"([A-Za-z0-9-]+)": [A-Za-z0-9_]+,?$', cfg.split('export const PAGES')[1].split('}')[0], re.M)
+        pages = re.findall(r'^\s+"([A-Za-z0-9-]+)": [A-Za-z0-9_]+,?$', cfg.split('\nexport const PAGES = {')[1].split('}')[0], re.M)
         extra = ['', 'EstimatorWizard', 'WIPReport', 'OwnerActionItems', 'OpsDashboard', 'ResourceBoard']
         routes = list(dict.fromkeys(pages + extra))
         smoke = []
