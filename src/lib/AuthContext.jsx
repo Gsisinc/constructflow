@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 import { useNavigate } from 'react-router-dom';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
+import { IS_LOCAL } from '@/api/backendMode';
 
 const AuthContext = createContext();
 
@@ -39,6 +40,19 @@ export const AuthProvider = ({ children }) => {
     try {
       setIsLoadingPublicSettings(true);
       setAuthError(null);
+
+      if (IS_LOCAL) {
+        // Local edition: no Base44 public-settings call; LocalAuthGate already signed the user in on the gateway.
+        setAppPublicSettings({ id: 'mygsis-local', public_settings: {} });
+        const hadUser = await checkUserAuth();
+        loadFinishedRef.current = true;
+        setIsLoadingPublicSettings(false);
+        if (!hadUser) {
+          setIsLoadingAuth(false);
+          setAuthError({ type: 'auth_required', message: 'Authentication required' });
+        }
+        return;
+      }
 
       const appClient = createAxiosClient({
         baseURL: `/api/apps/public`,

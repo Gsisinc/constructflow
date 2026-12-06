@@ -33,3 +33,7 @@ dist-ssr
 # Supabase CLI local state
 supabase/.temp/
 base44/.app.jsonc
+
+# MYGSIS local edition build mode (no secrets)
+!.env.local-edition
+dist-local

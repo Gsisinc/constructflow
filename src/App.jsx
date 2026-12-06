@@ -20,6 +20,8 @@ import './styles/mobile-optimization.css';
 import './styles/design-system.css';
 import ErrorBoundary from '@/components/feedback/ErrorBoundary';
 import RoleGuard from '@/components/RoleGuard';
+import { IS_LOCAL } from '@/api/backendMode';
+import LocalAuthGate from '@/components/local/LocalAuthGate';
 
 /** When static host serves 404.html we redirect to app root and store URL here; restore the intended path. */
 function SPARedirectHandler() {
@@ -42,6 +44,17 @@ function SPARedirectHandler() {
 
 /** All routes go through the app (auth + app shell). No separate public website. */
 function RouteGate() {
+  if (IS_LOCAL) {
+    return (
+      <LocalAuthGate>
+        <RouteGateInner />
+      </LocalAuthGate>
+    );
+  }
+  return <RouteGateInner />;
+}
+
+function RouteGateInner() {
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
