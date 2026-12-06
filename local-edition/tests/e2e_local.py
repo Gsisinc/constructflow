@@ -32,7 +32,7 @@ def wait_http(url, t=20):
 
 procs = {}
 def start_gateway():
-    env = {**os.environ, 'GSIS_STACK_DIR': str(STACK), 'GSIS_GATEWAY_PORT': str(GW_PORT), 'FIRECODE_PORT': '0', 'OLLAMA_URL': 'http://127.0.0.1:9'}
+    env = {**os.environ, 'FIRECODE_ENGINE_DIR': '/workspace/firecode-local/src/lib', 'GSIS_STACK_DIR': str(STACK), 'GSIS_GATEWAY_PORT': str(GW_PORT), 'FIRECODE_PORT': '0', 'OLLAMA_URL': 'http://127.0.0.1:9'}
     procs['gw'] = subprocess.Popen(['node', 'server.mjs'], cwd=GATEWAY, env=env, stdout=open(OUT / 'gateway.log', 'a'), stderr=subprocess.STDOUT)
     assert wait_http(f'http://127.0.0.1:{GW_PORT}/api/v1/health'), 'gateway did not start'
 

@@ -4,13 +4,14 @@ import { appClient } from '@/api/appClient';
 // MYGSIS local edition sign-in. Accounts live in the shared local gateway (127.0.0.1:8770);
 // Kemar creates the first (admin) account himself on first run. Nothing leaves this PC.
 const Shell = ({ title, subtitle, children }) => (
-  <div className="min-h-screen w-full flex items-center justify-center bg-[#102a43] px-4 py-8">
-    <div className="w-full max-w-sm rounded-2xl bg-white shadow-xl p-6 space-y-4" data-testid="local-auth-card">
+  <div className="min-h-screen w-full flex items-center justify-center px-4 py-8" style={{ background: '#102a43', colorScheme: 'light' }}>
+    {/* Inline colors on purpose: the app's dark theme CSS must not recolor the sign-in card. */}
+    <div className="w-full max-w-sm rounded-2xl shadow-xl p-6 space-y-4" style={{ background: '#ffffff', color: '#0f172a' }} data-testid="local-auth-card">
       <div className="text-center space-y-1">
-        <div className="text-2xl font-bold text-[#102a43] tracking-tight">MYGSIS</div>
+        <div className="text-2xl font-bold tracking-tight" style={{ color: '#102a43' }}>MYGSIS</div>
         <div className="text-xs font-semibold uppercase tracking-wider text-amber-600">Local edition</div>
-        <h1 className="text-lg font-semibold text-slate-900 pt-2">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-600">{subtitle}</p>}
+        <h1 className="text-lg font-semibold pt-2" style={{ color: '#0f172a' }}>{title}</h1>
+        {subtitle && <p className="text-sm" style={{ color: '#475569' }}>{subtitle}</p>}
       </div>
       {children}
     </div>
@@ -19,8 +20,8 @@ const Shell = ({ title, subtitle, children }) => (
 
 const Field = ({ label, ...props }) => (
   <label className="block text-left">
-    <span className="text-sm font-medium text-slate-700">{label}</span>
-    <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-amber-500" {...props} />
+    <span className="text-sm font-medium" style={{ color: '#334155' }}>{label}</span>
+    <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-amber-500" style={{ background: '#ffffff', color: '#0f172a' }} {...props} />
   </label>
 );
 
