@@ -210,6 +210,28 @@ Deno.serve(async(req:Request)=>{
   const mappings=mappingRows.filter(r=>r.organization_id===GS).map(r=>({row:r,...JSON.parse(r.payload)}));
   if(body.action==='hello')return json(200,{protocol:1,organization_id:GS,organization_name:'Golden State Integrated Systems',mappings:mappings.map(({entity,local_id,cloud_id,status})=>({entity,local_id,cloud_id:cloud_id||null,status}))});
 
+  // A Golden State record may still reference the original local identifier of a project, bid, or estimate
+  // that sync copied under a new online identifier. Resolve only a unique completed mapping to an existing
+  // Golden State record; ambiguous mappings or targets outside Golden State grant no access.
+  const doneByLocal=new Map<string,any[]>();
+  for(const m of mappings){
+   if(m.status!=='done'||!m.cloud_id)continue;
+   const lid=String(m.local_id||'');
+   if(!lid)continue;
+   if(!doneByLocal.has(lid))doneByLocal.set(lid,[]);
+   doneByLocal.get(lid)!.push(m);
+  }
+  async function mappedRecord(id:string,allowed:string[]){
+   const list=(doneByLocal.get(id)||[]).filter(m=>allowed.includes(String(m.entity||'')));
+   if(!list.length)return {state:'none'};
+   if(list.length!==1)return {state:'denied'};
+   const e=String(list[0].entity||'');
+   if(!db[e])return {state:'denied'};
+   const record=await byId(db[e],String(list[0].cloud_id));
+   if(!record||record.organization_id!==GS)return {state:'denied'};
+   return {state:'ok',entity:e,record};
+  }
+
   const cache=new Map<string,any>();
   const dashParents=new Map<string,any>();
   let parentsLoaded=false;
@@ -224,6 +246,14 @@ Deno.serve(async(req:Request)=>{
   async function parent(id:string){
    await loadParents();
    if(cache.has(id))return cache.get(id);
+   const mapped=await mappedRecord(id,PARENTS);
+   if(mapped.state==='ok'){
+    const v={entity:mapped.entity,record:mapped.record};
+    cache.set(id,v);
+    if(!cache.has(String(mapped.record.id)))cache.set(String(mapped.record.id),v);
+    return v;
+   }
+   if(mapped.state==='denied'){cache.set(id,null);return null;}
    for(const e of PARENTS){
     const r=await byId(db[e],id);
     if(r){const v={entity:e,record:r};cache.set(id,v);return v;}
@@ -248,7 +278,10 @@ Deno.serve(async(req:Request)=>{
      if(!CORE.includes(r.entity))return 'unverified_parent';
      const key='dashboard:'+r.entity+':'+String(r.entity_id);
      if(!dashParents.has(key)){
-      if(['MygsisProject','BidOpportunity','BidEstimate'].includes(r.entity)){
+      const mapped=await mappedRecord(String(r.entity_id),[r.entity]);
+      if(mapped.state==='ok')dashParents.set(key,mapped.record);
+      else if(mapped.state==='denied')dashParents.set(key,null);
+      else if(['MygsisProject','BidOpportunity','BidEstimate'].includes(r.entity)){
        const p0=await parent(String(r.entity_id));
        dashParents.set(key,p0&&p0.entity===r.entity?p0.record:null);
       }else dashParents.set(key,await byId(db[r.entity],String(r.entity_id)));
