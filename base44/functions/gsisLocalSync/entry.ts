@@ -267,12 +267,77 @@ Deno.serve(async(req:Request)=>{
    return '';
   }
 
+  // PhaseRequirement records created before organization scoping may have no organization_id and
+  // point directly at a verified Golden State project/bid, or at the local id of a completed project mapping.
+  let phaseParentsReady=false;
+  const verifiedParents=new Map<string,{entity:string,record:any}>();
+  const mappedProjects=new Map<string,string>();
+  const inheritedOrg=(r:any)=>r.organization_id===undefined||r.organization_id===null||r.organization_id==='';
+  async function loadPhaseParents(){
+   if(phaseParentsReady)return;
+   phaseParentsReady=true;
+   await loadParents();
+   for(const v of cache.values()){
+    if(!v||!['MygsisProject','BidOpportunity','BidEstimate'].includes(v.entity))continue;
+    if(!v.record||v.record.organization_id!==GS)continue;
+    if(await reason(v.entity,v.record))continue;
+    verifiedParents.set(String(v.record.id),v);
+   }
+   for(const m of mappings){
+    if(m.entity!=='MygsisProject'||m.status!=='done'||!m.cloud_id)continue;
+    const cloud=verifiedParents.get(String(m.cloud_id));
+    if(!cloud||cloud.entity!=='MygsisProject')continue;
+    mappedProjects.set(String(m.local_id),String(m.cloud_id));
+   }
+  }
+  async function phaseCheck(r:any){
+   await loadPhaseParents();
+   const raw=String(r.project_id||'');
+   const mapped=mappedProjects.get(raw);
+   const effective=mapped||raw;
+   const parent=effective?verifiedParents.get(effective):null;
+   if(!parent)return {why:'unverified_parent',effective};
+   const why=await reason('PhaseRequirement',{...r,organization_id:GS,project_id:effective});
+   return {why,effective};
+  }
+
   if(body.action==='list'){
    const entity=String(body.entity||'');
    if(!CORE.includes(entity))return json(400,{error:'Entity is not allowed.'});
    const skip=Number(body.skip||0);
    if(!Number.isInteger(skip)||skip<0)return json(400,{error:'Invalid page.'});
-   const limit=200;
+   const limit=entity==='PhaseRequirement'?2000:200;
+   if(entity==='PhaseRequirement'){
+    await loadPhaseParents();
+    const parentIds=[...verifiedParents.keys(),...mappedProjects.keys()];
+    const candidates:any[]=[];
+    for(const r of await all(db.PhaseRequirement,{organization_id:GS}))candidates.push(r);
+    for(let i=0;i<parentIds.length;i+=100){
+     const chunk=parentIds.slice(i,i+100);
+     for(const r of await all(db.PhaseRequirement,{project_id:{$in:chunk}}))candidates.push(r);
+    }
+    const unique=new Map<string,any>();
+    for(const r of candidates){const id=String(r?.id||'');if(id&&!unique.has(id))unique.set(id,r);}
+    const combined=[...unique.values()].sort((a:any,b:any)=>String(a.created_date||'').localeCompare(String(b.created_date||''))||String(a.id).localeCompare(String(b.id)));
+    const page=combined.slice(skip,skip+limit);
+    const records:any[]=[],excluded:string[]=[];
+    for(const r of page){
+     if(r.organization_id===GS){
+      const why=await reason(entity,r);
+      if(why){excluded.push(String(r.id));continue;}
+      records.push({...r,_sync_version:await version(r)});
+      continue;
+     }
+     if(!inheritedOrg(r))continue;
+     const check=await phaseCheck(r);
+     if(check.why){excluded.push(String(r.id));continue;}
+     const out:any={...r,organization_id:GS,_sync_version:await version(r)};
+     const mapped=mappedProjects.get(String(r.project_id||''));
+     if(mapped)out.project_id=mapped;
+     records.push(out);
+    }
+    return json(200,{organization_id:GS,entity,records,excluded,next_skip:page.length===limit?skip+limit:null});
+   }
    let page:any;
    try{
     page=(await all(db[entity],{organization_id:GS})).slice(skip,skip+limit);
@@ -317,7 +382,12 @@ Deno.serve(async(req:Request)=>{
    if(!localId||!body.data||typeof body.data!=='object'||Array.isArray(body.data))return json(400,{error:'Invalid record.'});
    const data={...body.data};
    if(data.organization_id!==GS)return json(403,{error:'Record does not belong to Golden State Integrated Systems.'});
-   const why=await reason(entity,{...data,id:body.cloud_id||localId});
+   const incoming={...data,id:body.cloud_id||localId};
+   let why:string;
+   if(entity==='PhaseRequirement'){
+    await loadPhaseParents();
+    why=mappedProjects.has(String(data.project_id||''))?(await phaseCheck(incoming)).why:await reason(entity,incoming);
+   }else why=await reason(entity,incoming);
    if(why)return json(403,{error:'Record excluded from sync.',reason:why});
    if(entity==='MygsisProject'&&(HELD_PROJECTS.has(localId)||HELD_PROJECTS.has(String(body.cloud_id||''))))return json(403,{error:'Record excluded from sync.',reason:'sample_or_test'});
    const E=db[entity];
@@ -329,19 +399,26 @@ Deno.serve(async(req:Request)=>{
    if(body.cloud_id){
     const current=await byId(E,String(body.cloud_id));
     if(!current)return json(409,{error:'Online record no longer exists. It was not recreated.'});
-    const currentWhy=await reason(entity,current);
+    let currentWhy:string;
+    if(entity==='PhaseRequirement'&&inheritedOrg(current))currentWhy=(await phaseCheck(current)).why;
+    else currentWhy=await reason(entity,current);
     if(currentWhy)return json(403,{error:'Online record is excluded from sync.',reason:currentWhy});
     if(!body.expected_version||await version(current)!==body.expected_version)return json(409,{error:'Online record changed. Retry sync.'});
     const lt=time(body.local_updated_at),ct=time(current.updated_date||current.created_date);
     if(!Number.isFinite(lt)||!Number.isFinite(ct)||lt<=ct)return json(409,{error:'Local change is not newer than the online record.'});
     const changes:any={};
     for(const [k,v] of Object.entries(clean))if(stable(current[k])!==stable(v))changes[k]=v;
+    if(entity==='PhaseRequirement'&&inheritedOrg(current)&&changes.project_id!==undefined){
+     await loadPhaseParents();
+     const mappedCloud=mappedProjects.get(String(current.project_id||''));
+     if(mappedCloud&&(mappedProjects.get(String(clean.project_id||''))||String(clean.project_id||''))===mappedCloud)delete changes.project_id;
+    }
     if(!Object.keys(changes).length)return json(200,{record:{...current,_sync_version:await version(current)}});
-    const q:any={id:current.id,organization_id:GS};
-    if(current.updated_date)q.updated_date=current.updated_date;
-    else return json(409,{error:'Online record has no version timestamp.'});
-    const result=await E.updateMany(q,{$set:changes});
-    if(!result||result.updated!==1)return json(409,{error:'Online record changed during sync.'});
+    if(!current.updated_date)return json(409,{error:'Online record has no version timestamp.'});
+    const latest=await byId(E,String(current.id));
+    if(!latest||(latest.organization_id!==GS&&!(entity==='PhaseRequirement'&&inheritedOrg(latest))))return json(409,{error:'Online record changed. Retry sync.'});
+    if(await version(latest)!==body.expected_version)return json(409,{error:'Online record changed. Retry sync.'});
+    await E.update(String(current.id),changes);
     const saved=await byId(E,String(current.id));
     if(!saved||saved.organization_id!==GS)throw new Error('Unable to verify saved record.');
     const lost=Object.keys(changes).filter(k=>stable(saved[k])!==stable(changes[k]));
@@ -449,6 +526,7 @@ Deno.serve(async(req:Request)=>{
      if(!item.expected_version||item.expected_version!==current.version)fail(409,'Online dashboard record changed.');
      const same=comparable(current.record)===comparable(clean);
      let changes:any={};
+     let revision:any=null;
      if(item.mode==='flag'){
       if(!same)fail(409,'Handled flag belongs to a different version of the record.');
       if(item.handled!==true)fail(400,'Only handled flags can be transferred.');
@@ -456,14 +534,14 @@ Deno.serve(async(req:Request)=>{
      }else if(item.mode==='update'){
       const lt=time(item.local_updated_at),ct=time(current.updated_at);
       if(!Number.isFinite(lt)||!Number.isFinite(ct)||lt<=ct)fail(409,'Local dashboard change is not newer than the online record.');
-      await E.create({organization_id:GS,record_key:crypto.randomUUID(),entry_type:'revision',payload:JSON.stringify({record_key:id,previous:JSON.parse(row.payload),resolved_fingerprint:row.resolved_fingerprint||'',resolved_at:row.resolved_at||'',resolved_by:row.resolved_by||''}),entered_by:who,entered_at:now});
+      revision={organization_id:GS,record_key:crypto.randomUUID(),entry_type:'revision',payload:JSON.stringify({record_key:id,previous:JSON.parse(row.payload),resolved_fingerprint:row.resolved_fingerprint||'',resolved_at:row.resolved_at||'',resolved_by:row.resolved_by||''}),entered_by:who,entered_at:now};
       changes={payload:JSON.stringify(clean),entered_by:who,entered_at:now,...flag};
      }else fail(400,'Invalid dashboard operation.');
-     const q:any={id:row.id,organization_id:GS,payload:row.payload};
-     if(row.updated_date)q.updated_date=row.updated_date;
-     if(row.resolved_fingerprint)q.resolved_fingerprint=row.resolved_fingerprint;
-     const result=await E.updateMany(q,{$set:changes});
-     if(!result||result.updated!==1)fail(409,'Online dashboard record changed during sync.');
+     const latest=await byId(E,String(row.id));
+     if(!latest||latest.organization_id!==GS)fail(409,'Online dashboard record changed during sync.');
+     if((await dashboardView(latest)).version!==item.expected_version)fail(409,'Online dashboard record changed during sync.');
+     if(revision)await E.create(revision);
+     await E.update(String(row.id),changes);
      const saved=await byId(E,String(row.id));
      if(!saved)throw new Error('Dashboard update was not confirmed.');
      results.push({id,ok:true,item:await dashboardView(saved)});
