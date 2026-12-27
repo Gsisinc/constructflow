@@ -8,6 +8,15 @@ const PRIMARY:Record<string,string>={PhaseFile:'project_id',PhaseRequirement:'pr
 const SYSTEM=new Set(['id','created_date','updated_date','created_by','created_by_id','updated_by','row_version','created_at','updated_at','deleted_at','_rehome','archive_reason','review_status','source_organization_id','source_organization_name','org_id']);
 const KINDS=new Set(['contact','directory','email','bid','evidence']);
 
+// Reviewed record identifiers only. Original records outside Golden State remain unchanged.
+const REVIEWED:Record<string,Record<string,string>>={"Supplier": {"6ad023aef985b1401c8a8936": "", "6ad023bef0b3ab24e45b84f0": "", "6ad023bf00a698a79985bd71": "", "6ad023c1d498921df06ac476": "", "6ad023c39cb651e04462735d": "", "6ad023c4c4068031859b705f": "", "6ad023c6337629667e7c4571": "", "6ad023c8e93d28f5e2346ac6": "", "6ad023c9e55642746cbf0364": "", "6ad023d4d9ba36872f585808": "", "6ad023d511a2bbd4faac2711": "", "6ad023d7629d12da30f39a61": "", "6ad023d812691f53df557f36": "", "6ad023da63e72a7979cdd7e1": "", "6ad023db1ad896098dbac946": "", "6ad023dde26b2da5d1eda9d9": "", "6ad023deb7f906dc0694d7ef": "", "6ad023e0050ce83f508d088a": "", "6ad023e1e06fce3e9c994068": "", "6ad023ec463b8fe8a858f739": "", "6ad023ed952f7cdb537d8657": "", "6ad023ef3fef435384fd6c05": "", "6ad023f09f1a02ed53b4572b": "", "6ad023f281f4e418213cf343": "", "6ad023f3d5d9ad55ad0d9139": "", "6ad023f5e9b89b2ddcda6eed": "", "6ad023f6af9a7e7c7c725f6b": "", "6ad023f761b2016d9e291f0b": "", "6ad023f8e644741d12d6d796": "", "6ad023fa2b5b0a280093271f": "", "6ad024257e073e3a0b64a44f": "", "6ad02426810b7ae02b5bf100": "", "6ad0242f400ed3cf24c6b91c": "", "6ad02430236c6df993c5f193": "", "6ad0243202ae49dbf9e10b13": "", "6ad02433988306446d45f92e": "", "6ad024359b2e01f9f06a09be": "", "6ad02436483f109bf4488d93": "", "6ad0243f8a21d95ec1cb9685": "", "6ad02440f403357765beb2a8": "", "6ad02442dbb10731f875b760": "", "6ad02443a647153e33fd1285": "", "6ad024451b8f11303542923a": "", "6ad024467bbdedd1b26b11e2": "", "6ad0244d9847d7eec98bc60f": "", "6ad0244e6ba8f39c7d12adab": "", "6ad0244f016dc7ae817edd2c": "", "6ad024509ae7805db7aa0865": "", "6ad02452ba77f1fb3a04f823": "", "6ad02453c14726df49e9450f": "", "6ad0245b99fbe085b5bf13b9": "", "6ad0245c1fcd257daad49768": "", "6ad0245eec1dfe44663b1ee4": "", "6ad0245f411044aeed465b4e": "", "6ad02460cdb404a6ac9db168": "", "6ad024620fa9b484bdeb5272": "", "6ad024696c6c80d054a8c179": "", "6ad0246a623d1f32c40505f4": "", "6ad0246ccd14b39e2da83c40": ""}, "MygsisProject": {"69af20b401f256f23b9cfd48": "6988e8f66e1e1a6119603fe7", "6acfeee49b1a79e3b64946cd": ""}};
+const HELD_PROJECTS=new Set<string>(["6983e48db019a586ee0efe2a", "6983e48db019a586ee0efe2b", "6983f74481db6178ca166998", "6987cb6d1ff685d7d79ba6be", "698930103af31de94efe61e0", "698950c234ae356aa50f287a", "699b7595d43cb59944d534d7", "699b7afe8c800c4319ee3906", "699b7c074168114000a94582", "699bde39058281ab6477c9f5", "699c9826370895b4aa886412", "699d0b490b5107bdb6b458b0", "699d399816d77d02b3e3175a", "699d53cbedf4f07e80798e66", "699f7f3c0a892e7edb4d8dbc", "69a126e5076523394737f17b", "69af6275341bb89d8337e957", "6acfef43e5b8f3bd6d73d02a", "6acff24502545c0e262b8883", "6acffaf8ebac2f1d1bc83298", "6acffb3182a9e9795d27562f", "6ad0163a38a1e2c11d20c1e9", "6ad018000f437c479dfba465", "6ad02f39f73f93dd33dbdead", "6ad03d97a647153e33fd50f9", "6ad063333a9cc9e0a46c0712", "6ad0d418361897b14e609fda", "6ad133733f36783ea91f8cdb", "6ad136e78966fe8442ae753b", "6afdf3a05c3b35391713a920"]);
+const REHOME_TAG='rehome-2026-12-06-cos67';
+function reviewedSource(entity:string,id:any):string|undefined{
+ const group=REVIEWED[entity];
+ return group&&Object.prototype.hasOwnProperty.call(group,String(id||''))?group[String(id)]:undefined;
+}
+
 class HttpError extends Error { status:number; constructor(status:number,message:string){super(message);this.status=status;} }
 const fail=(status:number,message:string):never=>{throw new HttpError(status,message);};
 const json=(status:number,body:unknown)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -31,8 +40,15 @@ const time=(v:any)=>{
 function ownReason(entity:string,r:any):string{
  if(!r||typeof r!=='object'||Array.isArray(r))return 'invalid';
  for(const k of ['organization_id','org_id'])if(r[k]!==undefined&&r[k]!==null&&r[k]!==''&&r[k]!==GS)return 'other_organization';
- if(r.source_organization_id&&r.source_organization_id!==GS)return 'old_organization';
- if(r.review_status==='online_archive_review'||r._rehome)return 'old_organization';
+ if(entity==='MygsisProject'&&HELD_PROJECTS.has(String(r.id||'')))return 'sample_or_test';
+ const reviewed=reviewedSource(entity,r.id);
+ const legacy=!!(r.source_organization_id&&r.source_organization_id!==GS)||r.review_status==='online_archive_review'||!!r._rehome;
+ if(legacy){
+  if(reviewed===undefined||r.organization_id!==GS)return 'old_organization';
+  if(r.source_organization_id&&r.source_organization_id!==GS&&r.source_organization_id!==reviewed)return 'old_organization';
+  if(r.review_status&&r.review_status!=='online_archive_review')return 'old_organization';
+  if(r._rehome&&(typeof r._rehome!=='object'||r._rehome.tag!==REHOME_TAG))return 'old_organization';
+ }
  for(const k of ['is_sample','is_test','is_demo','is_fake','is_deleted'])if(truth(r[k]))return 'sample_or_test';
  if(r.deleted_at)return 'deleted';
  if(/^(sample|test|demo|fake)$/i.test(String(r.status||'').trim()))return 'sample_or_test';
@@ -48,6 +64,11 @@ function ownReason(entity:string,r:any):string{
    if(/\(TEST\b|^ZZ[-_ ]/i.test(n))return 'sample_or_test';
    if(entity==='MygsisProject'&&/\s+test\s*$/i.test(n))return 'sample_or_test';
   }
+ }
+ if(entity==='MygsisProject'){
+  const description=String(r.description||'');
+  if(/(?:\b(?:test|fake|sample|demo)\s+(?:data|record|project)\b|\b(?:this is|just)\s+a\s+test\b|\bnot a real job\b)/i.test(description))return 'sample_or_test';
+  if(/^\s*(?:test|test customer llc)\s*$/i.test(String(r.client_name||'')))return 'sample_or_test';
  }
  return '';
 }
@@ -239,6 +260,7 @@ Deno.serve(async(req:Request)=>{
    if(data.organization_id!==GS)return json(403,{error:'Record does not belong to Golden State Integrated Systems.'});
    const why=await reason(entity,{...data,id:body.cloud_id||localId});
    if(why)return json(403,{error:'Record excluded from sync.',reason:why});
+   if(entity==='MygsisProject'&&(HELD_PROJECTS.has(localId)||HELD_PROJECTS.has(String(body.cloud_id||''))))return json(403,{error:'Record excluded from sync.',reason:'sample_or_test'});
    const E=db[entity];
    const clean:any={};
    for(const [k,v] of Object.entries(data))if(!SYSTEM.has(k)&&!k.startsWith('_sync'))clean[k]=v;
@@ -273,7 +295,31 @@ Deno.serve(async(req:Request)=>{
     if(!current||await reason(entity,current))return json(409,{error:'Previously created online record is unavailable.'});
     return json(200,{record:{...current,_sync_version:await version(current)},recovered:true});
    }
-   if(await byId(E,localId))return json(409,{error:'An online record with this identifier already exists.'});
+   const original=await byId(E,localId);
+   const copySource=reviewedSource(entity,localId);
+   if(copySource!==undefined){
+    if(!original)return json(409,{error:'The original reviewed record is missing online. It was not recreated.'});
+    if(original.organization_id===GS)return json(409,{error:'An online record with this identifier already exists.'});
+    if(String(original.organization_id||'')!==copySource)return json(409,{error:'The original reviewed record is in an unexpected organization. Nothing was copied.'});
+    const originalCheck={...original,organization_id:GS};
+    delete originalCheck.org_id;
+    const originalWhy=ownReason(entity,originalCheck);
+    if(originalWhy)return json(403,{error:'Original record excluded from sync.',reason:originalWhy});
+    const originalContent:any={},incomingContent:any={};
+    for(const [k,v] of Object.entries(original))if(!SYSTEM.has(k)&&!k.startsWith('_sync')&&k!=='organization_id'&&v!==null)originalContent[k]=v;
+    for(const [k,v] of Object.entries(clean))if(k!=='organization_id'&&v!==null)incomingContent[k]=v;
+    for(const k of ['is_sample','is_test','is_demo','is_fake','is_deleted']){
+     if(!truth(originalContent[k]))delete originalContent[k];
+     if(!truth(incomingContent[k]))delete incomingContent[k];
+    }
+    if(stable(originalContent)!==stable(incomingContent)){
+     const lt=time(body.local_updated_at),ct=time(original.updated_date||original.created_date);
+     if(!Number.isFinite(lt)||!Number.isFinite(ct)||lt<=ct)return json(409,{error:'The original online record differs and may be newer. Nothing was copied; review both copies.'});
+    }
+    const norm=(v:any)=>String(v||'').trim().toLowerCase();
+    const target=await all(E,{organization_id:GS});
+    if(target.some((r:any)=>r.organization_id===GS&&norm(r.name)===norm(clean.name)))return json(409,{error:'A record with the same name already exists in Golden State Integrated Systems. No duplicate was created.'});
+   }else if(original)return json(409,{error:'An online record with this identifier already exists.'});
    const mapKey=entity+':'+localId;
    const map=await S.create({organization_id:GS,state_type:'mapping',state_key:mapKey,payload:JSON.stringify({entity,local_id:localId,status:'pending',created_at:now})});
    const created=await E.create(clean);
