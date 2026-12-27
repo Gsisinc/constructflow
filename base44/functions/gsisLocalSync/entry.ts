@@ -53,6 +53,10 @@ function ownReason(entity:string,r:any):string{
  for(const k of ['is_sample','is_test','is_demo','is_fake','is_deleted'])if(truth(r[k]))return 'sample_or_test';
  if(r.deleted_at)return 'deleted';
  if(/^(sample|test|demo|fake)$/i.test(String(r.status||'').trim()))return 'sample_or_test';
+ if(entity==='SalesInvoice'){
+  for(const k of ['customer_name','client_name','customer','client'])
+   if(/^\s*(?:test|demo|sample|fake)(?:$|[\s_:.-])/i.test(String(r[k]||'')))return 'sample_or_test';
+ }
  if(entity==='BidOpportunity'){
   const src=[r.source,r.gsis_source,r.folder].map(x=>String(x||'')).join(' ');
   if(/(bid[ _-]?opportunity[ _-]?feed|scraped[ _-]?feed|15k[ _-]?bid|test[ _-]?feed|sample[ _-]?feed)/i.test(src))return 'test_feed';
@@ -82,14 +86,16 @@ function comparable(r:any){const x=cleanDashboard(r);delete x.source;return stab
 async function fingerprint(r:any){return hash(stable([r.status,r.response,r.action,r.needs_response,r.last_activity,r.details]));}
 
 async function all(entity:any,query:any){
- const out:any[]=[];
- for(let skip=0;;skip+=500){
-  const page=await entity.filter(query,'created_date',500,skip);
-  if(!Array.isArray(page))throw new Error('Unexpected data response.');
-  out.push(...page);
-  if(page.length<500)break;
+ const out=await entity.filter(query,'created_date',5000,0);
+ if(!Array.isArray(out))throw new Error('Unexpected data response.');
+ if(out.length>=5000)throw new Error('Too many records to read a complete sync snapshot.');
+ const ids=new Set<string>();
+ for(const r of out){
+  const id=String(r?.id||'');
+  if(!id||ids.has(id))throw new Error('Duplicate or invalid record in sync snapshot.');
+  ids.add(id);
  }
- return out;
+ return [...out].sort((a:any,b:any)=>String(a.created_date||'').localeCompare(String(b.created_date||''))||String(a.id).localeCompare(String(b.id)));
 }
 async function byId(entity:any,id:string){
  const rows=await entity.filter({id},'created_date',2,0);
@@ -248,7 +254,7 @@ Deno.serve(async(req:Request)=>{
    const limit=200;
    let page:any;
    try{
-    page=await db[entity].filter({organization_id:GS},'created_date',limit,skip);
+    page=(await all(db[entity],{organization_id:GS})).slice(skip,skip+limit);
    }catch(error){
     // Some child entities do not define organization_id. Read only children of
     // projects in Golden State, and still apply the normal organization checks.
@@ -375,7 +381,7 @@ Deno.serve(async(req:Request)=>{
    const skip=Number(body.skip||0);
    if(!Number.isInteger(skip)||skip<0)return json(400,{error:'Invalid page.'});
    const limit=200;
-   const page=await E.filter({organization_id:GS,entry_type:'record'},'created_date',limit,skip);
+   const page=(await all(E,{organization_id:GS,entry_type:'record'})).slice(skip,skip+limit);
    if(!Array.isArray(page))throw new Error('Unexpected data response.');
    const records:any[]=[],excluded:string[]=[];
    for(const row of page){
