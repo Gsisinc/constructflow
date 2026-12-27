@@ -8,6 +8,18 @@ const PRIMARY:Record<string,string>={PhaseFile:'project_id',PhaseRequirement:'pr
 const SYSTEM=new Set(['id','created_date','updated_date','created_by','created_by_id','updated_by','row_version','created_at','updated_at','deleted_at','_rehome','archive_reason','review_status','source_organization_id','source_organization_name','org_id']);
 const PROJECT_CHILDREN=['Expense','Submittal','RFI','PhaseFile','PhaseRequirement'];
 const KINDS=new Set(['contact','directory','email','bid','evidence']);
+// Allowed lowercase enum values used to normalize incoming sync writes only.
+const STATUS_ENUMS:Record<string,string[]>={BidOpportunity:['review','intake','off_pricing','no_bid','user_analyzing','estimated','submitted','won','lost','closed']};
+function normalizeWrite(entity:string,data:any){
+ if(Array.isArray(STATUS_ENUMS[entity])&&typeof data.status==='string'){
+  const v=data.status.trim(),lv=v.toLowerCase();
+  if(lv!==v&&STATUS_ENUMS[entity].includes(lv))data.status=lv;
+ }
+ if(entity==='OwnerActionItem'&&typeof data.sort_order==='string'){
+  const t=data.sort_order.trim();
+  if(/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(t)&&Number.isFinite(Number(t)))data.sort_order=Number(t);
+ }
+}
 
 // Reviewed record identifiers only. Original records outside Golden State remain unchanged.
 const REVIEWED:Record<string,Record<string,string>>={"Supplier": {"6ad023aef985b1401c8a8936": "", "6ad023bef0b3ab24e45b84f0": "", "6ad023bf00a698a79985bd71": "", "6ad023c1d498921df06ac476": "", "6ad023c39cb651e04462735d": "", "6ad023c4c4068031859b705f": "", "6ad023c6337629667e7c4571": "", "6ad023c8e93d28f5e2346ac6": "", "6ad023c9e55642746cbf0364": "", "6ad023d4d9ba36872f585808": "", "6ad023d511a2bbd4faac2711": "", "6ad023d7629d12da30f39a61": "", "6ad023d812691f53df557f36": "", "6ad023da63e72a7979cdd7e1": "", "6ad023db1ad896098dbac946": "", "6ad023dde26b2da5d1eda9d9": "", "6ad023deb7f906dc0694d7ef": "", "6ad023e0050ce83f508d088a": "", "6ad023e1e06fce3e9c994068": "", "6ad023ec463b8fe8a858f739": "", "6ad023ed952f7cdb537d8657": "", "6ad023ef3fef435384fd6c05": "", "6ad023f09f1a02ed53b4572b": "", "6ad023f281f4e418213cf343": "", "6ad023f3d5d9ad55ad0d9139": "", "6ad023f5e9b89b2ddcda6eed": "", "6ad023f6af9a7e7c7c725f6b": "", "6ad023f761b2016d9e291f0b": "", "6ad023f8e644741d12d6d796": "", "6ad023fa2b5b0a280093271f": "", "6ad024257e073e3a0b64a44f": "", "6ad02426810b7ae02b5bf100": "", "6ad0242f400ed3cf24c6b91c": "", "6ad02430236c6df993c5f193": "", "6ad0243202ae49dbf9e10b13": "", "6ad02433988306446d45f92e": "", "6ad024359b2e01f9f06a09be": "", "6ad02436483f109bf4488d93": "", "6ad0243f8a21d95ec1cb9685": "", "6ad02440f403357765beb2a8": "", "6ad02442dbb10731f875b760": "", "6ad02443a647153e33fd1285": "", "6ad024451b8f11303542923a": "", "6ad024467bbdedd1b26b11e2": "", "6ad0244d9847d7eec98bc60f": "", "6ad0244e6ba8f39c7d12adab": "", "6ad0244f016dc7ae817edd2c": "", "6ad024509ae7805db7aa0865": "", "6ad02452ba77f1fb3a04f823": "", "6ad02453c14726df49e9450f": "", "6ad0245b99fbe085b5bf13b9": "", "6ad0245c1fcd257daad49768": "", "6ad0245eec1dfe44663b1ee4": "", "6ad0245f411044aeed465b4e": "", "6ad02460cdb404a6ac9db168": "", "6ad024620fa9b484bdeb5272": "", "6ad024696c6c80d054a8c179": "", "6ad0246a623d1f32c40505f4": "", "6ad0246ccd14b39e2da83c40": ""}, "MygsisProject": {"69af20b401f256f23b9cfd48": "6988e8f66e1e1a6119603fe7", "6acfeee49b1a79e3b64946cd": ""}};
@@ -118,6 +130,7 @@ async function authorizeUser(db:any,u:any){
 }
 
 Deno.serve(async(req:Request)=>{
+ let authed=false;
  try{
   if(req.method!=='POST')return json(405,{error:'POST required.'});
   const base44=createClientFromRequest(req);
@@ -145,6 +158,7 @@ Deno.serve(async(req:Request)=>{
    user=await base44.auth.me().catch(()=>null);
    user=await authorizeUser(db,user);
   }
+  authed=true;
   const body=await req.json();
   if(!body||typeof body!=='object')return json(400,{error:'Invalid request.'});
   if(body.organization_id&&body.organization_id!==GS)return json(403,{error:'Different organization.'});
@@ -303,6 +317,7 @@ Deno.serve(async(req:Request)=>{
    const clean:any={};
    for(const [k,v] of Object.entries(data))if(!SYSTEM.has(k)&&!k.startsWith('_sync'))clean[k]=v;
    clean.organization_id=GS;
+   normalizeWrite(entity,clean);
 
    if(body.cloud_id){
     const current=await byId(E,String(body.cloud_id));
@@ -455,6 +470,10 @@ Deno.serve(async(req:Request)=>{
  }catch(e){
   if(e instanceof HttpError)return json(e.status,{error:e.message});
   console.error('gsisLocalSync failed:',e instanceof Error?e.message:String(e));
+  if(authed){
+   const message=e instanceof Error?e.message:String(e||'Unknown error');
+   return json(500,{error:('Sync request failed: '+(message||'Unknown error')).slice(0,180)});
+  }
   return json(500,{error:'Sync request failed.'});
  }
 });

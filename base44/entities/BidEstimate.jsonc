@@ -130,6 +130,72 @@
     "version": {
       "type": "number",
       "default": 1
+    },
+    "gsis_project_id": {
+      "type": "string",
+      "description": "Local MYGSIS project identifier"
+    },
+    "gsis_chat_url": {
+      "type": "string",
+      "description": "Link to the originating chat"
+    },
+    "gsis_source": {
+      "type": "string",
+      "description": "Originating MYGSIS source label"
+    },
+    "is_draft": {
+      "type": "boolean",
+      "description": "True when the estimate is an unfinished draft"
+    },
+    "device_counts": {
+      "type": "array",
+      "description": "Device count rows from the local PC"
+    },
+    "device_count_source": {
+      "type": "string"
+    },
+    "labor_hours_source": {
+      "type": "string"
+    },
+    "labor_rate_source": {
+      "type": "string"
+    },
+    "labor_cost_source": {
+      "type": "string"
+    },
+    "material_cost_status": {
+      "type": "string"
+    },
+    "total_bid_status": {
+      "type": "string"
+    },
+    "blueprints": {
+      "type": "array",
+      "description": "Blueprints attached to the estimate"
+    },
+    "missing_information": {
+      "type": "array",
+      "description": "Information still needed for the estimate"
+    },
+    "assumptions": {
+      "type": "array",
+      "description": "Estimate assumptions"
+    },
+    "stamp": {
+      "type": "string",
+      "description": "Local export stamp"
+    },
+    "prior_sales_pdf_counter_draft": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Prior sales PDF counter draft"
+    },
+    "official_labor_only": {
+      "type": "boolean",
+      "description": "True when the estimate is labor only"
+    },
+    "device_count_status": {
+      "type": "string"
     }
   },
   "required": [

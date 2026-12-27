@@ -51,6 +51,10 @@
       "type": "number",
       "default": 0,
       "description": "Preserves seed ordering"
+    },
+    "is_draft": {
+      "type": "boolean",
+      "description": "True when the item is an unfinished draft"
     }
   },
   "required": [
