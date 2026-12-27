@@ -110,7 +110,14 @@ async function all(entity:any,query:any){
  return [...out].sort((a:any,b:any)=>String(a.created_date||'').localeCompare(String(b.created_date||''))||String(a.id).localeCompare(String(b.id)));
 }
 async function byId(entity:any,id:string){
- const rows=await entity.filter({id},'created_date',2,0);
+ let rows:any;
+ try{
+  rows=await entity.filter({id},'created_date',2,0);
+ }catch(error){
+  const message=error instanceof Error?error.message:String(error);
+  if(message.includes('id is not a valid record ID'))return null;
+  throw error;
+ }
  if(!Array.isArray(rows))throw new Error('Unexpected data response.');
  return rows.find((r:any)=>String(r.id)===String(id))||null;
 }
