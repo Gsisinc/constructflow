@@ -50,6 +50,9 @@
     "owner": {
       "type": "string",
       "description": "Who owns/does the task (free text). Added 2026-11-18"
+    },
+    "organization_id": {
+      "type": "string"
     }
   },
   "required": [

@@ -6,6 +6,7 @@ const PARENTS=['MygsisProject','BidOpportunity','BidEstimate','PhaseRequirement'
 const LINKS=['project_id','gsis_project_id','linked_project_id','bid_opportunity_id','bid_id','linked_bid_id','linked_estimate_id','parent_requirement_id','parent_folder_id'];
 const PRIMARY:Record<string,string>={PhaseFile:'project_id',PhaseRequirement:'project_id',Account:'project_id',DailyLog:'project_id',Expense:'project_id',RFI:'project_id',Submittal:'project_id',BidDocument:'bid_opportunity_id',BidEstimate:'bid_opportunity_id',BidRequirement:'bid_opportunity_id'};
 const SYSTEM=new Set(['id','created_date','updated_date','created_by','created_by_id','updated_by','row_version','created_at','updated_at','deleted_at','_rehome','archive_reason','review_status','source_organization_id','source_organization_name','org_id']);
+const PROJECT_CHILDREN=['Expense','Submittal','RFI','PhaseFile','PhaseRequirement'];
 const KINDS=new Set(['contact','directory','email','bid','evidence']);
 
 // Reviewed record identifiers only. Original records outside Golden State remain unchanged.
@@ -114,7 +115,13 @@ Deno.serve(async(req:Request)=>{
  try{
   if(req.method!=='POST')return json(405,{error:'POST required.'});
   const base44=createClientFromRequest(req);
-  const db=base44.asServiceRole.entities;
+  const entities:any=base44.asServiceRole.entities;
+  // Online MYGSIS stores construction projects as Project; the local PC calls them MygsisProject.
+  const db:any=new Proxy(entities,{get(target,key){
+   if(key==='MygsisProject')return target.Project;
+   const value=target[key];
+   return value;
+  }});
   const S=db.GSISSyncState;
   const token=req.headers.get('X-GSIS-Sync-Token')||'';
   let user:any=null;
@@ -239,7 +246,32 @@ Deno.serve(async(req:Request)=>{
    const skip=Number(body.skip||0);
    if(!Number.isInteger(skip)||skip<0)return json(400,{error:'Invalid page.'});
    const limit=200;
-   const page=await db[entity].filter({organization_id:GS},'created_date',limit,skip);
+   let page:any;
+   try{
+    page=await db[entity].filter({organization_id:GS},'created_date',limit,skip);
+   }catch(error){
+    // Some child entities do not define organization_id. Read only children of
+    // projects in Golden State, and still apply the normal organization checks.
+    if(!PROJECT_CHILDREN.includes(entity))throw error;
+    const children:any[]=[];
+    const projects=await all(db.Project,{organization_id:GS});
+    for(const project of projects){
+     if(project.organization_id!==GS)continue;
+     for(const child of await all(db[entity],{project_id:String(project.id)}))
+      if(child.organization_id===GS)children.push(child);
+    }
+    // Bids can also own phase requirements.
+    if(entity==='PhaseRequirement'||entity==='PhaseFile'){
+     const bids=await all(db.BidOpportunity,{organization_id:GS});
+     for(const bid of bids){
+      if(bid.organization_id!==GS)continue;
+      for(const child of await all(db[entity],{project_id:String(bid.id)}))
+       if(child.organization_id===GS)children.push(child);
+     }
+    }
+    children.sort((a,b)=>String(a.created_date||'').localeCompare(String(b.created_date||''))||String(a.id).localeCompare(String(b.id)));
+    page=children.slice(skip,skip+limit);
+   }
    if(!Array.isArray(page))throw new Error('Unexpected data response.');
    const records:any[]=[],excluded:string[]=[];
    for(const r of page){
@@ -416,6 +448,7 @@ Deno.serve(async(req:Request)=>{
   return json(400,{error:'Unknown action.'});
  }catch(e){
   if(e instanceof HttpError)return json(e.status,{error:e.message});
+  console.error('gsisLocalSync failed:',e instanceof Error?e.message:String(e));
   return json(500,{error:'Sync request failed.'});
  }
 });

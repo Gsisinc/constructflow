@@ -91,6 +91,9 @@
     "schedule_impact_days": {
       "type": "number",
       "default": 0
+    },
+    "organization_id": {
+      "type": "string"
     }
   },
   "required": [

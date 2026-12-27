@@ -49,6 +49,9 @@
     },
     "receipt_url": {
       "type": "string"
+    },
+    "organization_id": {
+      "type": "string"
     }
   },
   "required": [

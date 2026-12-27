@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import '@/lib/gsdProjectExport';
+import FireCodeTransfer from '@/components/FireCodeTransfer';
 
 export default function DrawingTakeoff() {
   const ref = useRef(null);
   const [error, setError] = useState('');
   const [localAvailable, setLocalAvailable] = useState(false);
+  const [transfer, setTransfer] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +36,7 @@ export default function DrawingTakeoff() {
         if (cancelled) return;
         const panel = api.ui.mountProjectPanel(host, { client, organizationId });
         await panel.refresh();
+        if (!cancelled) setTransfer({ online, organizationId, onSaved: async (id) => { await panel.refresh(); await panel.open(id); } });
         const params = new URLSearchParams(window.location.search);
         let exportId = params.get('export');
         const projectId = params.get('project');
@@ -74,6 +77,7 @@ export default function DrawingTakeoff() {
         </p>
       )}
       {error && <p role="alert">{error}</p>}
+      {transfer && <FireCodeTransfer {...transfer} />}
       <div ref={ref} />
     </div>
   );

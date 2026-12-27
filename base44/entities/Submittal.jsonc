@@ -71,6 +71,9 @@
     "revision_number": {
       "type": "number",
       "default": 0
+    },
+    "organization_id": {
+      "type": "string"
     }
   },
   "required": [

@@ -28,6 +28,9 @@
     "parent_folder_id": {
       "type": "string",
       "description": "ID of the parent folder if file is inside a folder"
+    },
+    "organization_id": {
+      "type": "string"
     }
   },
   "required": [
