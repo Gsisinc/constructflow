@@ -71,6 +71,10 @@
       ],
       "description": "Low-voltage domain (when division is low_voltage)"
     },
+    "lv_communications_scope": {
+      "type": "string",
+      "description": "Low-voltage communications scope from the local PC"
+    },
     "description": {
       "type": "string"
     },

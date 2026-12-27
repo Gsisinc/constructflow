@@ -38,6 +38,18 @@ const stable=(v:any):string=>{
  if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';
  return JSON.stringify(v??null);
 };
+// A non-empty value sent by the local client must survive anywhere inside the saved object or array.
+// Extra null or empty values added by the online schema are ignored.
+const emptySent=(v:any)=>v===null||v===undefined||v==='';
+function sentSaved(sent:any,saved:any):boolean{
+ if(emptySent(sent))return true;
+ if(Array.isArray(sent))return Array.isArray(saved)&&sent.every((v,i)=>i<saved.length&&sentSaved(v,saved[i]));
+ if(typeof sent==='object'){
+  if(!saved||typeof saved!=='object'||Array.isArray(saved))return false;
+  return Object.keys(sent).every(k=>sentSaved(sent[k],saved[k]));
+ }
+ return stable(saved)===stable(sent);
+}
 async function hash(s:string){
  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -421,7 +433,7 @@ Deno.serve(async(req:Request)=>{
     await E.update(String(current.id),changes);
     const saved=await byId(E,String(current.id));
     if(!saved||saved.organization_id!==GS)throw new Error('Unable to verify saved record.');
-    const lost=Object.keys(changes).filter(k=>stable(saved[k])!==stable(changes[k]));
+    const lost=Object.keys(changes).filter(k=>!sentSaved(clean[k],saved[k]));
     return json(200,{record:{...saved,_sync_version:await version(saved)},unsaved_fields:lost});
    }
 
@@ -464,7 +476,7 @@ Deno.serve(async(req:Request)=>{
    await S.update(map.id,{payload:JSON.stringify({entity,local_id:localId,cloud_id:String(created.id),status:'done',created_at:now})});
    const saved=await byId(E,String(created.id));
    if(!saved||saved.organization_id!==GS)throw new Error('Created record could not be verified in the organization.');
-   const lost=Object.keys(clean).filter(k=>clean[k]!==null&&clean[k]!==undefined&&stable(saved[k])!==stable(clean[k]));
+   const lost=Object.keys(clean).filter(k=>!sentSaved(clean[k],saved[k]));
    return json(200,{record:{...saved,_sync_version:await version(saved)},unsaved_fields:lost});
   }
 
