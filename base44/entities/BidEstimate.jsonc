@@ -191,11 +191,15 @@
       "description": "Prior sales PDF counter draft"
     },
     "official_labor_only": {
-      "type": "boolean",
-      "description": "True when the estimate is labor only"
+      "type": "string",
+      "description": "Local text flag indicating a labor-only estimate"
     },
     "device_count_status": {
       "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "description": "Estimate status from the local PC (free text; no enum or default)"
     }
   },
   "required": [
