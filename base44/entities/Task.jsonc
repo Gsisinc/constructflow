@@ -64,6 +64,18 @@
         "finishing",
         "closeout"
       ]
+    },
+    "organization_id": {
+      "type": "string"
+    },
+    "gsd_project_id": {
+      "type": "string"
+    },
+    "gsd_key": {
+      "type": "string"
+    },
+    "gsd_baseline": {
+      "type": "string"
     }
   },
   "required": [

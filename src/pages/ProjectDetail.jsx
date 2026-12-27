@@ -392,6 +392,9 @@ export default function ProjectDetail() {
       <OpsDocsOverview projectId={projectId} customPhases={customPhases} />
 
       {/* Tabs for detailed views */}
+      <div className="my-3">
+        <a className="text-sm underline" href={'/DrawingTakeoff?project=' + encodeURIComponent(projectId)}>Drawing Takeoff and Workflow</a>
+      </div>
       <Tabs defaultValue="phases" className="w-full sm:w-auto">
         <style>{PD_TABS_CSS}</style>
         <TabsList className="pd-tabs w-full sm:w-auto justify-start overflow-x-auto flex-wrap h-auto gap-1 p-1 bg-slate-100 rounded-lg">

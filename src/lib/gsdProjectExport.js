@@ -2742,5 +2742,5 @@ return {mountProjectPanel};
 const __cache={};
 function __require(k){if(!__cache[k]){if(!__defs[k])throw new Error("Missing module "+k);__cache[k]=__defs[k](__require);}return __cache[k];}
 const api={"util":__require("src/util.js"),"adapters":__require("src/adapters.js"),"generate":__require("src/generate.js"),"state":__require("src/state.js"),"service":__require("src/service.js"),"report":__require("src/report.js"),"client":__require("src/client.js"),"ui":__require("src/ui.js")};
-if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.GSDProjectExport=api;
+if(typeof globalThis!=="undefined"&&globalThis.module&&globalThis.module.exports)globalThis.module.exports=api;else root.GSDProjectExport=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

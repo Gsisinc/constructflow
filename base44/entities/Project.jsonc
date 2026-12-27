@@ -198,6 +198,15 @@
           }
         }
       }
+    },
+    "gsd_export_id": {
+      "type": "string"
+    },
+    "gsd_published": {
+      "type": "string"
+    },
+    "is_test": {
+      "type": "boolean"
     }
   },
   "required": [

@@ -1,3 +1,4 @@
+import DrawingTakeoff from './pages/DrawingTakeoff';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -176,6 +177,13 @@ const AuthenticatedApp = () => {
         <RoleGuard pageName={mainPageKey}>
           <LayoutWrapper currentPageName={mainPageKey}>
             {MainPage ? <MainPage /> : <PageNotFound />}
+          </LayoutWrapper>
+        </RoleGuard>
+      } />
+      <Route path="/DrawingTakeoff" element={
+        <RoleGuard pageName="DrawingTakeoff">
+          <LayoutWrapper currentPageName="DrawingTakeoff">
+            <DrawingTakeoff />
           </LayoutWrapper>
         </RoleGuard>
       } />

@@ -78,6 +78,7 @@ const navGroups = [
   ]},
   { items: [
     { name: 'Projects', icon: FolderKanban, page: 'Projects' },
+    { name: 'Drawing Takeoff', icon: FileText, page: 'DrawingTakeoff' },
     { name: 'Documents', icon: FileStack, page: 'Documents' },
     { name: 'Training', icon: BookOpen, page: 'TrainingManagement' },
   ]},

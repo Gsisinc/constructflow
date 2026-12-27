@@ -30,5 +30,10 @@ export default function RoleGuard({ pageName, children }) {
     return <Navigate to="/ClientPortal" replace />;
   }
 
+  if (pageName === 'DrawingTakeoff') {
+    const allowed = user.role === 'admin' || user.role === 'project_manager' || ['owner', 'administrator', 'project_manager'].includes(user.user_role);
+    if (!allowed) return <Navigate to="/Bids" replace />;
+  }
+
   return children;
 }
