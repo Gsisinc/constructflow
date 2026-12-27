@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPageUrl } from './utils';
 import { base44 } from '@/api/base44Client';
@@ -69,6 +69,7 @@ const navGroups = [
     { name: 'Chats', icon: MessageSquare, page: 'SupportChannels' },
   ]},
   { label: 'Sales & Estimating', items: [
+    { name: 'Sales & Estimates', icon: FileText, page: 'SalesEstimates' },
     { name: 'Bids', icon: FileText, page: 'Bids' },
     { name: 'Leads', icon: Users, page: 'Leads' },
     { name: 'Contractor Directory', icon: Building2, page: 'ContractorDirectory' },
@@ -630,7 +631,7 @@ export default function Layout({ children, currentPageName }) {
                   {group.label}
                 </div>
               )}
-              {group.items.map((item) => (
+              {group.items.filter((item) => item.page !== 'SalesEstimates' || user?.role === 'admin' || user?.user_role === 'owner' || user?.user_role === 'administrator').map((item) => (
                 <SidebarNavItem key={item.page} item={item} isActive={currentPageName === item.page} onNavigate={handleNavigateFromSidebar} />
               ))}
             </React.Fragment>

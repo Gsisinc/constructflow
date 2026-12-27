@@ -1,0 +1,34 @@
+{
+  "name": "GSISSyncState",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "state_key": {
+      "type": "string"
+    },
+    "state_type": {
+      "type": "string",
+      "enum": [
+        "connection",
+        "mapping"
+      ]
+    },
+    "payload": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "organization_id",
+    "state_key",
+    "state_type",
+    "payload"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

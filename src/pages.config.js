@@ -95,6 +95,7 @@ import FeatureTesting from './pages/FeatureTesting';
 import Leads from './pages/Leads';
 import RateCard from './pages/RateCard';
 import Suppliers from './pages/Suppliers';
+import SalesEstimates from './pages/SalesEstimates';
 import FieldHoursApproval from './pages/FieldHoursApproval';
 
 import Home from './pages/Home';
@@ -200,6 +201,7 @@ export const PAGES = {
     "Leads": Leads,
     "RateCard": RateCard,
     "Suppliers": Suppliers,
+    "SalesEstimates": SalesEstimates,
     "FieldHoursApproval": FieldHoursApproval,
 
     "Home": Home,
